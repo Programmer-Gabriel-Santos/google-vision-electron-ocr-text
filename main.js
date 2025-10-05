@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const vision = require('@google-cloud/vision');
@@ -32,9 +32,12 @@ try {
 let mainWindow;
 
 function createWindow() {
+
+    const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+
     mainWindow = new BrowserWindow({
-        width: 1000,
-        height: 700,
+        width,
+        height,
         webPreferences: {
             nodeIntegration: false,
             contextIsolation: true,
@@ -67,26 +70,34 @@ app.on('activate', () => {
 });
 
 // Função para melhorar o texto com Gemini
-async function improveTextWithGemini(text) {
+async function improveTextWithGemini(text, recordType) {
     if (!genAI) {
         throw new Error('Cliente Gemini não inicializado. Verifique a chave da API do Gemini no arquivo api-vision.json');
     }
 
     try {
        
+        const subjectByType = {
+            nascimento: 'da criança/pessoa registrada',
+            casamento: 'dos noivos',
+            obito: 'da pessoa falecida'
+        };
+
+        const subject = subjectByType[recordType] || subjectByType.nascimento;
+
         const prompt = `analise o seguinte texto extraído de uma imagem, o texto pertence a 
         um dos livros do cartório de Registri Civil de Ipojuca-PE. 
         O texto pode ter erros de OCR, palavras incompletas, erros ortográficos e problemas de formatação.
         Mantenha o significado original, mas corrija a ortografia, gramática e formatação.
         Se houver palavras que não fazem sentido, tente inferir o que deveria ser baseado no contexto.
-        Retorne apenas o nome da criança/pessoa registrada, sem explicações adicionais e sem acentos ortográficos.
+        Retorne apenas o nome ${subject}, sem explicações adicionais e sem acentos ortográficos.
 
         Texto original:
         ${text}`;
 
         const response = await genAI.models.generateContent({
              model: "gemini-2.5-flash",
-              contents: prompt 
+             contents: prompt 
             });
         // const response = result;
         return response
@@ -112,7 +123,7 @@ ipcMain.handle('select-file', async () => {
     return null;
 });
 
-ipcMain.handle('process-image', async (event, imagePath, useGemini = true) => {
+ipcMain.handle('process-image', async (event, imagePath, recordType = 'nascimento') => {
     if (!client) {
         throw new Error('Cliente Google Vision não inicializado. Verifique o arquivo api-vision.json');
     }
@@ -134,11 +145,11 @@ ipcMain.handle('process-image', async (event, imagePath, useGemini = true) => {
         let extractedText = result.fullTextAnnotation ? result.fullTextAnnotation.text : 'Nenhum texto detectado';
         let improvedText = extractedText;
 
-        // Melhora o texto com Gemini se solicitado e disponível
-        if (useGemini && extractedText !== 'Nenhum texto detectado' && genAI) {
+        // Melhora o texto com Gemini se disponível
+        if (extractedText !== 'Nenhum texto detectado' && genAI) {
             try {
                 console.log('Melhorando texto com Gemini...');
-                improvedText = await improveTextWithGemini(extractedText);
+                improvedText = await improveTextWithGemini(extractedText, recordType);
                 console.log('Texto melhorado com sucesso: \n', improvedText.text);
             } catch (geminiError) {
                 console.warn('Erro ao melhorar texto com Gemini:', geminiError.message);
@@ -148,10 +159,10 @@ ipcMain.handle('process-image', async (event, imagePath, useGemini = true) => {
 
         return {
             success: true,
-            text: improvedText,
-            originalText: extractedText,
-            improved: useGemini && genAI && extractedText !== 'Nenhum texto detectado',
-            fullResult: result
+            text: improvedText.text,
+            // originalText: extractedText,
+            improved: !!genAI && extractedText !== 'Nenhum texto detectado',
+            // fullResult: result
         };
     } catch (err) {
         console.error('Erro no processamento:', err);

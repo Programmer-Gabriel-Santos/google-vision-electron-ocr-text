@@ -5,6 +5,7 @@ const fileInfo = document.getElementById('fileInfo');
 const fileName = document.getElementById('fileName');
 const removeFile = document.getElementById('removeFile');
 const processBtn = document.getElementById('processBtn');
+const recordTypeSelect = document.getElementById('recordType');
 const useGeminiToggle = document.getElementById('useGeminiToggle');
 const resultSection = document.getElementById('resultSection');
 const textOutput = document.getElementById('textOutput');
@@ -16,6 +17,17 @@ const retryBtn = document.getElementById('retryBtn');
 
 // Estado da aplicação
 let selectedFile = null;
+
+// Controle do estado de processamento do botão
+function setProcessingState(isProcessing) {
+    if (isProcessing) {
+        processBtn.disabled = true;
+        processBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processando...';
+        return;
+    }
+    processBtn.disabled = selectedFile ? false : true;
+    processBtn.innerHTML = '<i class="fas fa-magic"></i> Processar Imagem';
+}
 
 // Event listeners
 selectFileBtn.addEventListener('click', (e) => {
@@ -67,31 +79,34 @@ function clearFile() {
 async function processImage() {
     if (!selectedFile) return;
 
-    const useGemini = true;
+    // desativa o botão e mostra spinner
+    setProcessingState(true);
     showLoading();
     
     try {
-        const result = await window.electronAPI.processImage(selectedFile, useGemini);
+        const recordType = recordTypeSelect ? recordTypeSelect.value : 'nascimento';
+        const result = await window.electronAPI.processImage(selectedFile, recordType);
         
-        if (result.success) {
-            showResult(result.text, result.originalText, result.improved);
+        if (result?.success) {
+            showResult(result.text, result.improved);
         } else {
             showError(result.error);
         }
     } catch (error) {
         showError('Erro no processamento: ' + error.message);
+    } finally {
+        // reativa o botão e restaura texto
+        setProcessingState(false);
     }
 }
 
 // Função para mostrar resultado
-function showResult(text, originalText, improved) {
+function showResult(text, improved) {
     let resultText = text || 'Nenhum texto detectado na imagem.';
     
     // Adiciona informações sobre o processamento
-    if (improved && originalText && originalText !== text) {
-        resultText = `✨ Texto melhorado com IA (Gemini):\n\n${text}\n\n---\n\n📝 Texto original (OCR):\n\n${originalText}`;
-    } else if (originalText && originalText !== text) {
-        resultText = `📝 Texto extraído:\n\n${text}`;
+    if (improved && text) {
+        resultText = `✨ Dados extraídos:\n\n${text}\n\n---\n\n`;
     }
     
     textOutput.textContent = resultText;
@@ -124,19 +139,24 @@ function hideAllSections(except = []) {
 
 // Função para copiar texto
 async function copyText() {
+    const originalHTML = copyBtn.innerHTML;
+    copyBtn.disabled = true;
+    copyBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Copiando...';
     try {
         await navigator.clipboard.writeText(textOutput.textContent);
-        
-        // Feedback visual
-        const originalText = copyBtn.innerHTML;
+
+        // Feedback visual de sucesso
         copyBtn.innerHTML = '<i class="fas fa-check"></i> Copiado!';
         copyBtn.style.background = '#48bb78';
-        
+
         setTimeout(() => {
-            copyBtn.innerHTML = originalText;
+            copyBtn.innerHTML = originalHTML;
             copyBtn.style.background = '#667eea';
+            copyBtn.disabled = false;
         }, 2000);
     } catch (error) {
+        copyBtn.innerHTML = originalHTML;
+        copyBtn.disabled = false;
         showError('Erro ao copiar texto: ' + error.message);
     }
 }
