@@ -18,7 +18,10 @@ const retryBtn = document.getElementById('retryBtn');
 let selectedFile = null;
 
 // Event listeners
-selectFileBtn.addEventListener('click', selectFile);
+selectFileBtn.addEventListener('click', (e) => {
+    e.stopPropagation(); // evita que o clique no botão borbulhe para a uploadArea e dispare outro diálogo
+    selectFile();
+});
 removeFile.addEventListener('click', clearFile);
 processBtn.addEventListener('click', processImage);
 copyBtn.addEventListener('click', copyText);
