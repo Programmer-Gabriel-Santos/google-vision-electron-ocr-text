@@ -1,0 +1,27 @@
+{
+  "name": "google-vision-electron",
+  "version": "1.0.0",
+  "description": "Aplicativo Electron para processamento de imagens com Google Vision API",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "setup": "node setup.js"
+  },
+  "keywords": [
+    "electron",
+    "google-vision",
+    "ocr",
+    "image-processing"
+  ],
+  "author": "Gabriel",
+  "license": "MIT",
+  "dependencies": {
+    "@google-cloud/vision": "^4.0.2",
+    "@google/genai": "^1.22.0",
+    "electron": "^28.0.0"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0"
+  }
+}
