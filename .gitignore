@@ -6,6 +6,7 @@ yarn-error.log*
 
 # Arquivos de credenciais (IMPORTANTE: NÃO VERSIONAR)
 api-vision.json
+api-gemini.json
 *.json
 !package.json
 !package-lock.json
